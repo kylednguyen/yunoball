@@ -25,6 +25,13 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm ingest:nfl ${{ inputs.season && format('--season {0}', inputs.season) || '' }}
+      - name: Refresh NFL season
         env:
+          SEASON: ${{ inputs.season }}
           DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+        run: |
+          : "${DATABASE_URL:?Set INGEST_DATABASE_URL in repository secrets}"
+          # The NFL season starts in September and crosses calendar years.
+          season=${SEASON:-$(node -p 'const d = new Date(); d.getUTCFullYear() - (d.getUTCMonth() < 8)')}
+          [[ "$season" =~ ^[0-9]{4}$ ]] || exit 2
+          pnpm ingest:nfl --season "$season" --no-cache
