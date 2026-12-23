@@ -376,6 +376,19 @@ describe("scoring plays (pbp distillation)", () => {
 });
 
 describe("run mechanics", () => {
+  it("imports regular totals before the first playoff final", async () => {
+    const playoff = SCHED_CSV.at(-1)!;
+    const scores = { ...playoff };
+    try {
+      playoff.home_score = playoff.away_score = "";
+      await loadAll(new Ctx(pool));
+      expect(await all("SELECT DISTINCT season_type FROM player_season_stats"))
+        .toEqual([{ season_type: "REG" }]);
+    } finally {
+      Object.assign(playoff, scores);
+    }
+  });
+
   it("season-type filter REG excludes playoff rows end to end", async () => {
     const ctx = new Ctx(pool, false, "REG");
     await loadAll(ctx);

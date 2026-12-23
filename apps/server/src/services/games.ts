@@ -15,13 +15,13 @@ export async function getGames(season?: number, week?: number): Promise<GamesRes
     throw new ApiError(404, `Season ${targetSeason} not loaded.`);
   }
 
-  const weeks = (
-    await q<{ week: number }>(
-      "SELECT DISTINCT week FROM games WHERE season = $1 ORDER BY week",
-      [targetSeason],
-    )
-  ).map((r) => r.week);
-  const targetWeek = week ?? weeks.at(-1)!;
+  const schedule = await q<{ week: number; played: boolean }>(
+    `SELECT week, bool_or(home_score IS NOT NULL AND away_score IS NOT NULL) AS played
+     FROM games WHERE season = $1 GROUP BY week ORDER BY week`,
+    [targetSeason],
+  );
+  const weeks = schedule.map((r) => r.week);
+  const targetWeek = week ?? schedule.filter((r) => r.played).at(-1)?.week ?? weeks[0]!;
   if (!weeks.includes(targetWeek)) {
     throw new ApiError(404, `Week ${targetWeek} not loaded for ${targetSeason}.`);
   }

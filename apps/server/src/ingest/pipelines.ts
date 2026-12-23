@@ -308,12 +308,18 @@ export async function loadPlayerGameStats(ctx: Ctx, years: number[]): Promise<nu
 }
 
 export async function loadPlayerSeasonStats(ctx: Ctx, years: number[]): Promise<number> {
+  // nflverse publishes postseason totals only once playoff games have been played.
+  const schedule = ctx.seasonType ? [] : await schedules(years);
   const levels = (["reg", "post"] as const).filter(
     (lvl) => !ctx.seasonType || ctx.seasonType === (lvl === "reg" ? "REG" : "POST"),
   );
   let rows: Record<string, unknown>[] = [];
   for (const year of years) {
     for (const level of levels) {
+      if (level === "post" && !ctx.seasonType && !schedule.some((game) =>
+        Number(game.season) === year && SEASON_TYPE[game.game_type ?? ""] === "POST" &&
+        int(game.home_score) !== null && int(game.away_score) !== null
+      )) continue;
       const raw = await allRows(assets.seasonStats(year, level));
       rows.push(
         ...raw.map((r) => ({
